@@ -1,0 +1,253 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs,tabularx,array,graphicx,float,caption}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\setlist{nosep,leftmargin=1.4em,topsep=3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+\captionsetup{font=small,labelfont=bf}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small ESILV -- Machine Learning Project -- Group AALT (DIA4) -- Final report}
+\fancyfoot[R]{\small\thepage}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\begin{document}
+\begin{center}
+{\small ESILV -- De Vinci Group \hfill A4 -- Data \& Artificial Intelligence \hfill 2026--2027}\\[2pt]
+\rule{\textwidth}{0.6pt}\\[12pt]
+{\Large\bfseries Early Detection of Students at Risk of Dropout\\[4pt] with Machine Learning}\\[8pt]
+{\large Final Report}\\[10pt]
+Léo Chen \quad--\quad Adam Gaabi \quad--\quad Timéo Brajon \quad--\quad Axel Warot\\[4pt]
+{\small Group AALT -- DIA4 \quad|\quad December 2026}\\[6pt]
+\rule{\textwidth}{0.6pt}
+\end{center}
+
+\section*{Summary}
+We predict whether a student will drop out, still be enrolled, or graduate, using the UCI \textit{Predict Students' Dropout and Academic Success} dataset (4,424 students, 36 features). After a leakage-safe preparation and a logistic regression baseline, we compared about ten models with nested cross-validation on the training set, then evaluated the selected model once on a sealed test set (885 students).
+\begin{itemize}
+\item \textbf{Final model:} soft voting of logistic regression, random forest and LightGBM with class weights, using data available after the first semester.
+\item \textbf{Test set:} macro-F1 = \textbf{0.687} vs.\ 0.659 for the baseline, gain \textbf{+0.028} (95\% bootstrap CI [+0.009, +0.048]).
+\item \textbf{Business target:} with a dropout threshold of 0.31, the model detects \textbf{78.9\%} of future dropouts (CI 74--84\%) with a precision of 0.73.
+\item \textbf{Key factors:} semester-1 results and tuition fee payment. The out-of-course model, TabNet, is the weakest model (0.626 in CV).
+\end{itemize}
+
+\section{Business scope}
+Student dropout costs students time and money and lowers the success rate and funding of schools. Support actions (tutoring, scholarships, academic advice) work best when they start early, but tutors cannot follow every student closely. Our goal is a model that ranks students by dropout risk from data the school already collects, so that tutors can focus on the right students at the right time.
+
+The project is linked to our Data \& AI major: it covers a full machine learning pipeline on real tabular data, with imbalanced classes, feature selection, model comparison and interpretation.
+
+\textbf{Objectives (week 1):} beat a logistic regression baseline on macro-F1; detect at least 80\% of dropouts after the first semester; identify the main risk factors; test ensemble learning and one model outside the course.
+
+\section{Problem formalisation and methods}
+\subsection{Formalisation}
+Supervised classification with 3 imbalanced classes: \textit{Dropout}, \textit{Enrolled} (still studying after the normal duration), \textit{Graduate}. The model outputs a class and a dropout probability $P(\text{Dropout} \mid x)$ used as a risk score. Three scenarios match the moment of the prediction:
+\begin{itemize}
+\item \textbf{A -- at enrollment:} demographic, socio-economic, enrollment and macro-economic features (24 raw features);
+\item \textbf{B -- after semester 1} (main use case): A + 6 semester-1 features + 2 engineered features (32);
+\item \textbf{C -- after semester 2} (upper bound): B + semester 2 (40).
+\end{itemize}
+
+\subsection{Algorithms}
+\begin{itemize}
+\item \textbf{Logistic regression} (baseline): linear model of the log-odds of each class, multinomial, L2 penalty.
+\item \textbf{Standard models (AutoML v0.1):} decision tree, k-NN, SVM (RBF kernel), Gaussian naive Bayes, random forest.
+\item \textbf{Gradient boosting:} HistGradientBoosting, LightGBM (Ke et al., 2017), XGBoost (Chen \& Guestrin, 2016): sequences of shallow trees, each one fitted to the errors of the previous ones.
+\item \textbf{Ensembles:} soft voting (average of probabilities) and stacking (Wolpert, 1992), where a logistic regression combines the members' out-of-fold probabilities.
+\item \textbf{Out-of-course model -- TabNet} (Arik \& Pfister, 2021): a deep network for tabular data. At each decision step, an attentive transformer builds a sparse mask (sparsemax) that selects a few features, a feature transformer processes them, and the outputs of all steps are summed. The masks give a built-in feature importance. We chose it because it is designed for tabular data and is interpretable, and the authors report results close to gradient boosting.
+\end{itemize}
+
+\subsection{Limitations}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm} L@{}}
+\toprule
+Algorithm & Main limitation for our problem\\
+\midrule
+Logistic regression & Linear decision boundaries; unstable coefficients with correlated semester features.\\
+Random forest & Deep trees memorise the training set (train macro-F1 0.998).\\
+Boosting & Many hyperparameters; XGBoost has no class-weight option for multi-class problems.\\
+Ensembles & Less interpretable; stacking needs more data to learn the combination.\\
+TabNet & Needs large data sets; slow, sensitive to its configuration (Grinsztajn et al., 2022).\\
+\bottomrule
+\end{tabularx}
+
+\section{Methodology}
+\subsection{Data description and exploration}
+\textbf{Source:} UCI Machine Learning Repository, dataset 697 (Realinho et al., 2021, CC BY 4.0): students of the Polytechnic Institute of Portalegre (Portugal), enrolled in 17 undergraduate degrees from 2008/09 to 2018/19.
+\begin{itemize}
+\item \textbf{Missing values and duplicates:} none. Column names normalised (snake case, typo \textit{Nacionality} fixed).
+\item \textbf{Variable types:} 9 nominal codes (course, application mode, parents' qualification and occupation\dots), 8 binary flags, 7 numeric enrollment variables, 6 variables per semester.
+\item \textbf{Imbalanced data:} Graduate 2,209 (49.9\%), Dropout 1,421 (32.1\%), Enrolled 794 (17.9\%).
+\item \textbf{Outliers:} IQR outliers (age up to 70, up to 20 credited units) are valid values, kept.
+\item \textbf{Zero grades:} a semester grade of 0 means \textit{no grade}; 718 students in semester 1, 79\% of them drop out.
+\item \textbf{Cohorts:} unemployment, inflation and GDP take only 10 combinations: they identify the enrollment year.
+\item \textbf{Correlations:} semester 1 and 2 variables are strongly redundant ($|\rho|$ up to 0.94). 87\% of students with unpaid tuition fees drop out.
+\end{itemize}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.26\textwidth]{figures/target.png}\hfill
+\includegraphics[width=0.72\textwidth]{figures/distributions.png}
+\caption{Target distribution (left) and four key variables by class (right).}
+\end{figure}
+
+\subsection{Preprocessing and feature engineering}
+\begin{itemize}
+\item \textbf{Engineered features} (row by row, no leakage): \texttt{approval\_rate} = approved / enrolled units and a \texttt{no\_grade} flag for each semester.
+\item \textbf{Encoding:} one-hot for nominal codes (categories with fewer than 20 training students grouped as \textit{infrequent}), binary flags kept, numeric features standardised.
+\item All fitted steps (encoder, scaler, feature selection, resampling, model) are inside one pipeline, refitted on each training fold.
+\end{itemize}
+
+\subsection{Data splitting and validation}
+\begin{itemize}
+\item \textbf{Train/test:} stratified 80/20 split, seed 42: 3,539 training and 885 test students. The test set was used \textbf{once}, at the end (section 4.6).
+\item \textbf{Validation:} stratified 5-fold cross-validation on the training set. The same outer folds are used for every model, so that models are compared fold by fold.
+\item \textbf{Nested CV:} hyperparameters are tuned by randomised search on 3 inner folds inside each outer training fold; the dropout threshold is chosen on inner out-of-fold probabilities; TabNet is early-stopped on an inner 15\% split.
+\item \textbf{Robustness:} leave-one-cohort-out validation (10 cohorts), to simulate a new promotion.
+\end{itemize}
+
+\subsection{Implementation and hyperparameters}
+\textbf{AutoML v0.1} (week 2): one pipeline, preprocessing $\rightarrow$ feature selection (none, ANOVA top-$k$, $\ell_1$) $\rightarrow$ 6 standard models, explored by a randomised search (90 configurations, macro-F1).
+\textbf{AutoML v0.2} (week 3): adds gradient boosting, nested CV, imbalance strategies, the dropout threshold, ensembles and TabNet.
+
+\begin{table}[!htb]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{2.6cm} L@{}}
+\toprule
+Model & Final hyperparameters (randomised search, macro-F1)\\
+\midrule
+Logistic regression & C = 1, class\_weight = balanced (nested CV: score flat for C from 0.03 to 10)\\
+Random forest & 221 trees, max\_depth = 20, max\_features = sqrt, min\_samples\_leaf = 1, class\_weight = balanced\\
+LightGBM & 260 trees, learning rate 0.017, 19 leaves, min\_child\_samples = 30, subsample 0.60, colsample 0.61, $\lambda_2$ = 0.28, class\_weight = balanced\\
+TabNet & $n_d = n_a \in \{8, 16, 24\}$, 3--5 steps, learning rate 0.02, batch 256, early stopping (patience 25)\\
+Threshold & Dropout if $P(\text{Dropout}) \ge 0.31$, else the most probable of the two other classes\\
+\bottomrule
+\end{tabularx}
+\caption{Hyperparameters of the main models.}
+\end{table}
+
+\section{Results}
+\subsection{Metrics}
+\textbf{Macro-F1} is the main metric: it gives the same weight to the three classes, while accuracy is driven by the 50\% of graduates. Secondary metrics: balanced accuracy, recall and precision on \textit{Dropout} (the business target), F1 on \textit{Enrolled} (the hardest class), one-vs-rest ROC-AUC and the Brier score of the dropout probability.
+
+\subsection{Baseline and AutoML v0.1}
+With repeated 5-fold CV, the logistic regression reaches macro-F1 = 0.573 at enrollment, 0.679 after semester 1 and 0.715 with both semesters (majority class: 0.222). Its dropout probabilities are well calibrated (Brier 0.105--0.109). AutoML v0.1 found a random forest at 0.691 (scenario B), only +0.01 over the baseline, and this score was slightly optimistic because the configuration was chosen on the same folds. This motivated week 3: boosting, nested CV, threshold and cohort validation.
+
+\subsection{Model comparison (cross-validation)}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.76\textwidth]{figures/w3_comparison.png}
+\caption{Macro-F1 of all models on the same 5 outer folds (grey dots), mean $\pm$ std; dashed line = baseline (scenario B).}
+\end{figure}
+\begin{table}[!htb]
+\centering\footnotesize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model (scenario B) & Macro-F1 & Std & Dropout rec. & Dropout prec. & Enrolled F1 & Folds won\\
+\midrule
+\textbf{Soft voting} & \textbf{0.709} & 0.027 & 0.722 & 0.822 & 0.527 & 5/5\\
+LightGBM & 0.702 & 0.025 & 0.718 & 0.825 & 0.513 & 5/5\\
+HistGradientBoosting & 0.699 & 0.018 & 0.718 & 0.826 & 0.503 & 4/5\\
+Stacking & 0.697 & 0.023 & 0.705 & 0.834 & 0.516 & 5/5\\
+Random forest & 0.688 & 0.028 & 0.715 & 0.806 & 0.480 & 3/5\\
+Baseline LogReg & 0.684 & 0.022 & 0.699 & 0.809 & 0.488 & --\\
+XGBoost & 0.681 & 0.035 & 0.759 & 0.800 & 0.423 & 3/5\\
+MLP & 0.664 & 0.032 & 0.740 & 0.779 & 0.397 & 0/5\\
+TabNet & 0.626 & 0.023 & 0.649 & 0.792 & 0.408 & 0/5\\
+\bottomrule
+\end{tabular}}
+\caption{Nested cross-validation on the training set; "folds won" = folds where the model beats the baseline.}
+\end{table}
+Soft voting is the best model (+0.025 over the baseline, 5/5 folds); stacking does not improve on it. Across scenarios, soft voting improves the baseline by +0.024 (A), +0.025 (B) and +0.022 (C). With leave-one-cohort-out, scores drop by about 0.02 (soft voting 0.690, cohorts from 0.64 to 0.75) but the ranking stays the same.
+
+\subsection{Overfitting, underfitting and imbalance}
+\textbf{Overfitting.} The random forest fits the training folds almost perfectly (train 0.998 vs.\ validation 0.695), LightGBM much less thanks to its regularisation (0.817 vs.\ 0.703), the logistic regression barely (0.723 vs.\ 0.684). Since every choice is made on validation folds only, this gap does not bias the comparison. No model underfits badly: all are far above the majority class.
+
+\textbf{Imbalance.} Without correction, both logistic regression and LightGBM neglect \textit{Enrolled} (F1 $\approx$ 0.40). Class weights are the best strategy (LightGBM 0.703, logistic regression 0.684), above SMOTE (Chawla et al., 2002; 0.679 / 0.669) and random undersampling (0.687 / 0.677). Resampling is only applied to training folds.
+
+\textbf{Decision threshold.} The default rule detects $\approx$ 71\% of dropouts. Predicting \textit{Dropout} when $P(\text{Dropout}) \ge t$, with $t$ chosen inside the training folds, raises the CV dropout recall to 0.80 (LightGBM), at the cost of precision (0.82 $\rightarrow$ 0.71) and macro-F1 (0.703 $\rightarrow$ 0.671).
+
+\subsection{Out-of-course model: TabNet}
+TabNet reaches macro-F1 = 0.626, below the baseline (0.684), a scikit-learn MLP (0.664) and LightGBM (0.702); it needs 352 s for 5 folds vs.\ about 1 s for the baseline, and the chosen configuration changes from fold to fold. This agrees with Grinsztajn et al.\ (2022): on medium-sized tabular data (3,539 students), tree-based models remain stronger. Its masks rank course and semester-1 results first, but also put father's occupation 4th and leave out tuition fees: they are not reliable enough alone to explain the risk.
+
+\subsection{Final evaluation on the test set}
+The selected model (soft voting, scenario B) was refitted on the whole training set; the threshold $t = 0.31$ was chosen on its training out-of-fold probabilities. It was then evaluated once on the 885 test students.
+\begin{table}[!htb]
+\centering\footnotesize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Test set & Macro-F1 [95\% CI] & Bal.\ acc. & Accuracy & Dropout rec. [95\% CI] & Dropout prec. & Enrolled F1 & Brier\\
+\midrule
+Baseline LogReg & 0.659 [0.627, 0.690] & 0.670 & 0.696 & 0.673 [0.620, 0.729] & 0.783 & 0.464 & 0.109\\
+Soft voting & \textbf{0.687} [0.656, 0.719] & 0.695 & 0.728 & 0.697 [0.645, 0.750] & 0.811 & 0.491 & 0.107\\
+Soft voting + threshold & 0.668 [0.636, 0.700] & 0.673 & 0.725 & \textbf{0.789} [0.740, 0.835] & 0.730 & 0.429 & 0.107\\
+\bottomrule
+\end{tabular}}
+\caption{Single evaluation on the sealed test set (bootstrap CI, 2,000 resamples).}
+\end{table}
+\begin{itemize}
+\item The gain over the baseline is \textbf{+0.028 macro-F1}, 95\% CI [+0.009, +0.048]: it is positive in more than 99\% of the bootstrap resamples.
+\item Both models lose about 0.02 compared with CV (baseline 0.684 $\rightarrow$ 0.659, soft voting 0.709 $\rightarrow$ 0.687): the drop comes from the test sample, not from over-tuning the final model.
+\item On the test set, the gain is +0.028 after semester 1 and +0.022 with both semesters, but only +0.003 at enrollment (0.559 vs.\ 0.556).
+\end{itemize}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/final_confusion.png}
+\caption{Confusion matrices on the test set.}
+\end{figure}
+
+\subsection{Interpretation and errors}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.5\textwidth]{figures/final_importance.png}\hfill
+\includegraphics[width=0.38\textwidth]{figures/final_calibration.png}
+\caption{Permutation importance on the test set (left) and calibration of the dropout probability (right).}
+\end{figure}
+\begin{itemize}
+\item \textbf{Main factors:} semester-1 approved units, approval rate and grade, and tuition fees up to date. Cohort variables are not in the top 12: the model does not depend on the enrollment year.
+\item \textbf{Enrolled:} 35\% of these students are flagged as dropouts with the threshold. For the school this error is acceptable, as late students also need support.
+\item \textbf{Missed dropouts} (60 of 284) look like graduates after semester 1 (81\% of units approved, grade 12.3/20, fees paid): they leave for reasons that are not in the data.
+\item \textbf{Calibration:} mean predicted dropout probability 0.311 vs.\ observed rate 0.321 (Brier 0.107): the probability can be used as a risk score.
+\end{itemize}
+
+\section{Discussion and conclusion}
+\textbf{Business case.} After the first semester, the final model flags about 4 out of 5 future dropouts, with about 1 false alarm in 4 alerts, and its probability can rank students by risk. The tutors can therefore focus on a short list of students early in the second semester. At enrollment, without grades, no model does much better than the logistic regression (macro-F1 $\approx$ 0.56): the risk is only partly predictable before the first results.
+
+\textbf{Critical analysis.}
+\begin{itemize}
+\item The gain over the baseline is real (bootstrap CI above 0) but modest (+0.03): a well-prepared logistic regression is a strong, simpler and more interpretable alternative.
+\item Published results on this dataset report per-class F1 up to 0.84--0.88 (Villar \& de Andrade, 2024). Our scores are lower, but our protocol never resamples validation or test data and only uses semester-1 information; these results are not directly comparable.
+\item \textit{Enrolled} stays hard (F1 $\approx$ 0.43--0.49): it is an intermediate, heterogeneous class.
+\item Remaining risks: the recording date of the financial variables (tuition fees, debtor) is not documented; one Portuguese institution only; cohort shift (about $-0.02$ on a new cohort).
+\end{itemize}
+
+\textbf{Future work.} Validate on more recent cohorts, check the timing of the financial variables with the institution, add data from the second semester as soon as it is available, and set the threshold with the school according to the support capacity.
+
+\section*{AI usage}
+Generative AI was used as an accelerator for code drafting, exploration and report drafting. Every output was run and checked against the actual results; errors caught are listed in \texttt{ai\_governance/AI\_AUDIT.md}, prompts in \texttt{PROMPT\_LOG.md}, module ownership in \texttt{CONTRIBUTIONS.md}.
+
+\section*{References}
+\small
+\begin{itemize}
+\item Realinho, V., Vieira Martins, M., Machado, J., Baptista, L. (2021). \textit{Predict Students' Dropout and Academic Success} [Dataset]. UCI Machine Learning Repository. \url{https://doi.org/10.24432/C5MC89}
+\item Realinho, V., Machado, J., Baptista, L., Martins, M.V. (2022). Predicting Student Dropout and Academic Success. \textit{Data}, 7(11), 146. \url{https://doi.org/10.3390/data7110146}
+\item Martins, M.V., Tolledo, D., Machado, J., Baptista, L.M.T., Realinho, V. (2021). Early Prediction of Student's Performance in Higher Education: A Case Study. \textit{WorldCIST 2021}, Springer. \url{https://doi.org/10.1007/978-3-030-72657-7_16}
+\item Villar, A., de Andrade, C.R.V. (2024). Supervised machine learning algorithms for predicting student dropout and academic success: a comparative study. \textit{Discover Artificial Intelligence}, 4, 2. \url{https://doi.org/10.1007/s44163-023-00079-z}
+\item Kim, S., Yoo, E., Kim, S. (2023). Why Do Students Drop Out? University Dropout Prediction and Associated Factor Analysis Using Machine Learning Techniques. arXiv:2310.10987.
+\item Arik, S.Ö., Pfister, T. (2021). TabNet: Attentive Interpretable Tabular Learning. \textit{Proceedings of the AAAI Conference on Artificial Intelligence}, 35(8).
+\item Grinsztajn, L., Oyallon, E., Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? \textit{NeurIPS 2022, Datasets and Benchmarks Track}.
+\item Ke, G. et al.\ (2017). LightGBM: A Highly Efficient Gradient Boosting Decision Tree. \textit{Advances in Neural Information Processing Systems 30}.
+\item Chen, T., Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. \textit{Proceedings of KDD 2016}.
+\item Chawla, N.V., Bowyer, K.W., Hall, L.O., Kegelmeyer, W.P. (2002). SMOTE: Synthetic Minority Over-sampling Technique. \textit{Journal of Artificial Intelligence Research}, 16.
+\item Wolpert, D.H. (1992). Stacked generalization. \textit{Neural Networks}, 5(2).
+\end{itemize}
+\end{document}
