@@ -1,0 +1,145 @@
+{
+ "threshold": 0.30999999999999994,
+ "test": {
+  "Baseline LogReg": {
+   "macro_f1": 0.659,
+   "bal_acc": 0.6695,
+   "accuracy": 0.696,
+   "dropout_recall": 0.6725,
+   "dropout_precision": 0.7828,
+   "enrolled_f1": 0.4638,
+   "roc_auc_ovr": 0.8621,
+   "dropout_brier": 0.1093
+  },
+  "Soft voting (argmax)": {
+   "macro_f1": 0.6868,
+   "bal_acc": 0.6949,
+   "accuracy": 0.7277,
+   "dropout_recall": 0.6972,
+   "dropout_precision": 0.8115,
+   "enrolled_f1": 0.4909,
+   "roc_auc_ovr": 0.8753,
+   "dropout_brier": 0.107
+  },
+  "Soft voting + threshold": {
+   "macro_f1": 0.6685,
+   "bal_acc": 0.6734,
+   "accuracy": 0.7254,
+   "dropout_recall": 0.7887,
+   "dropout_precision": 0.7296,
+   "enrolled_f1": 0.429,
+   "roc_auc_ovr": 0.8753,
+   "dropout_brier": 0.107
+  }
+ },
+ "scenarios": [
+  {
+   "scenario": "A_enrollment",
+   "model": "Baseline LogReg",
+   "macro_f1": 0.5565,
+   "bal_acc": 0.5707,
+   "accuracy": 0.5797,
+   "dropout_recall": 0.5739,
+   "dropout_precision": 0.682,
+   "enrolled_f1": 0.3991,
+   "roc_auc_ovr": 0.7591
+  },
+  {
+   "scenario": "A_enrollment",
+   "model": "Soft voting",
+   "macro_f1": 0.559,
+   "bal_acc": 0.5655,
+   "accuracy": 0.5966,
+   "dropout_recall": 0.5704,
+   "dropout_precision": 0.648,
+   "enrolled_f1": 0.3814,
+   "roc_auc_ovr": 0.7752
+  },
+  {
+   "scenario": "B_semester1",
+   "model": "Baseline LogReg",
+   "macro_f1": 0.659,
+   "bal_acc": 0.6695,
+   "accuracy": 0.696,
+   "dropout_recall": 0.6725,
+   "dropout_precision": 0.7828,
+   "enrolled_f1": 0.4638,
+   "roc_auc_ovr": 0.8621
+  },
+  {
+   "scenario": "B_semester1",
+   "model": "Soft voting",
+   "macro_f1": 0.6868,
+   "bal_acc": 0.6949,
+   "accuracy": 0.7277,
+   "dropout_recall": 0.6972,
+   "dropout_precision": 0.8115,
+   "enrolled_f1": 0.4909,
+   "roc_auc_ovr": 0.8753
+  },
+  {
+   "scenario": "C_all",
+   "model": "Baseline LogReg",
+   "macro_f1": 0.6956,
+   "bal_acc": 0.7093,
+   "accuracy": 0.7311,
+   "dropout_recall": 0.6972,
+   "dropout_precision": 0.8148,
+   "enrolled_f1": 0.5124,
+   "roc_auc_ovr": 0.8827
+  },
+  {
+   "scenario": "C_all",
+   "model": "Soft voting",
+   "macro_f1": 0.7181,
+   "bal_acc": 0.7289,
+   "accuracy": 0.7559,
+   "dropout_recall": 0.7113,
+   "dropout_precision": 0.8313,
+   "enrolled_f1": 0.5445,
+   "roc_auc_ovr": 0.8943
+  }
+ ],
+ "bootstrap_ci": {
+  "Baseline LogReg | macro_f1": [
+   0.6269,
+   0.6899
+  ],
+  "Baseline LogReg | dropout_recall": [
+   0.6201,
+   0.7285
+  ],
+  "Baseline LogReg | enrolled_f1": [
+   0.398,
+   0.5238
+  ],
+  "Soft voting (argmax) | macro_f1": [
+   0.6556,
+   0.7188
+  ],
+  "Soft voting (argmax) | dropout_recall": [
+   0.6446,
+   0.75
+  ],
+  "Soft voting (argmax) | enrolled_f1": [
+   0.4271,
+   0.5532
+  ],
+  "Soft voting + threshold | macro_f1": [
+   0.6363,
+   0.6999
+  ],
+  "Soft voting + threshold | dropout_recall": [
+   0.7405,
+   0.8345
+  ],
+  "Soft voting + threshold | enrolled_f1": [
+   0.3601,
+   0.4972
+  ]
+ },
+ "diff_macro_f1_ci": [
+  0.009,
+  0.0479
+ ]
+}
